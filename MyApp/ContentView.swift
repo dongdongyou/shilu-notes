@@ -664,11 +664,11 @@ private struct SwipeGlassButton: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 6) {
+            VStack(spacing: 4) {
                 Image(systemName: systemImage)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 10.5, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
             }
@@ -692,8 +692,8 @@ private struct SwipeGlassButton: View {
 private struct SwipeableNoteRow: View {
     private enum DragAxis { case horizontal, vertical }
 
-    private let actionWidth: CGFloat = 80
-    private let buttonGap: CGFloat = 10
+    private let actionWidth: CGFloat = 60
+    private let buttonGap: CGFloat = 8
     private let cardGap: CGFloat = 12
     /// 两张按钮 + 按钮间距 + 卡片与按钮间距
     private var reveal: CGFloat { actionWidth * 2 + buttonGap + cardGap }
