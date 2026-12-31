@@ -6,3 +6,5 @@
 - Note 模型字段：title / content / createdAt / updatedAt / isPinned
 
 同步方式：Muse 云电脑改完推到本仓库，Mac 上 git pull 后在 Xcode 运行。
+
+<!-- sync test 2026-12-31 14:12 -->
