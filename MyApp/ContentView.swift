@@ -37,8 +37,8 @@ private extension Color {
 /// 所有毛玻璃共用同一份透明度设置，改一处即可全局实时刷新。
 private enum GlassStyle {
     static let storageKey = "shilu.glass.opacity"
-    static let defaultOpacity = 0.25
-    static let range: ClosedRange<Double> = 0.05...0.6
+    static let defaultOpacity = 0.10
+    static let range: ClosedRange<Double> = 0.02...0.6
 }
 
 // MARK: - 毛玻璃材质
@@ -60,30 +60,24 @@ private struct GlassPanel<S: InsettableShape>: ViewModifier {
         min(max(glassOpacity, GlassStyle.range.lowerBound), GlassStyle.range.upperBound)
     }
 
-    /// 玻璃越不透明，磨砂底越实；低透明度时仍保留一定模糊以免文字直接压在背景上。
+    /// 玻璃越不透明，磨砂底越实；低透明度时尽量透出背景。
     private var materialOpacity: Double {
-        0.55 + (level - GlassStyle.range.lowerBound) / (GlassStyle.range.upperBound - GlassStyle.range.lowerBound) * 0.45
+        0.28 + (level - GlassStyle.range.lowerBound) / (GlassStyle.range.upperBound - GlassStyle.range.lowerBound) * 0.42
     }
 
     func body(content: Content) -> some View {
         if #available(iOS 26.0, macOS 26.0, *) {
             content
-                .glassEffect(.regular.tint(tint.opacity(level)), in: shape)
-                .overlay {
-                    shape
-                        .strokeBorder(strokeGradient, lineWidth: 1)
-                        .allowsHitTesting(false)
-                }
-                .shadow(color: Color.deep.opacity(shadowOpacity), radius: shadowRadius, x: 0, y: shadowY)
+                .glassEffect(.clear.tint(tint.opacity(min(level * 0.35, 0.12))), in: shape)
         } else {
             content
                 .background {
                     shape
                         .fill(.ultraThinMaterial)
                         .opacity(materialOpacity)
-                        .overlay(shape.fill(tint.opacity(level)))
-                        .overlay(shape.strokeBorder(strokeGradient, lineWidth: 1))
-                        .shadow(color: Color.deep.opacity(shadowOpacity), radius: shadowRadius, x: 0, y: shadowY)
+                        .overlay(shape.fill(tint.opacity(level * 0.6)))
+                        .overlay(shape.strokeBorder(strokeGradient, lineWidth: 0.6))
+                        .shadow(color: Color.deep.opacity(shadowOpacity * 0.45), radius: shadowRadius, x: 0, y: shadowY)
                 }
         }
     }
@@ -91,13 +85,13 @@ private struct GlassPanel<S: InsettableShape>: ViewModifier {
     private var strokeGradient: LinearGradient {
         if let strokeAccent {
             return LinearGradient(
-                colors: [strokeAccent.opacity(0.9), Color.white.opacity(0.5)],
+                colors: [strokeAccent.opacity(0.45), Color.white.opacity(0.2)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
         }
         return LinearGradient(
-            colors: [Color.white.opacity(0.9), Color.white.opacity(0.42)],
+            colors: [Color.white.opacity(0.45), Color.white.opacity(0.15)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
