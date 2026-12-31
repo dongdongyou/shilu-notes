@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import AVFoundation
 #if os(macOS)
 import AppKit
 #endif
@@ -124,10 +125,99 @@ private extension View {
     }
 }
 
-// MARK: - 森林背景（静止背景图，固定铺满）
+// MARK: - 森林背景（动态视频循环，固定铺满）
+
+/// 全局唯一的循环播放器：所有背景视图共用同一个 AVQueuePlayer，避免重复创建解码资源。
+private final class BackgroundVideoPlayer {
+    static let shared: BackgroundVideoPlayer? = {
+        guard let url = Bundle.main.url(forResource: "background", withExtension: "mp4") else {
+            return nil
+        }
+        return BackgroundVideoPlayer(url: url)
+    }()
+
+    let player: AVQueuePlayer
+    private let looper: AVPlayerLooper
+
+    private init(url: URL) {
+        let item = AVPlayerItem(url: url)
+        let player = AVQueuePlayer()
+        player.isMuted = true
+        player.actionAtItemEnd = .none
+        self.player = player
+        self.looper = AVPlayerLooper(player: player, templateItem: item)
+        player.play()
+    }
+}
+
+#if os(iOS)
+/// 无控件、不接收触摸，AVPlayerLayer 铺满并裁剪。
+private struct VideoPlayerLayerView: UIViewRepresentable {
+    let player: AVPlayer
+
+    func makeUIView(context: Context) -> PlayerView {
+        let view = PlayerView()
+        view.playerLayer.player = player
+        return view
+    }
+
+    func updateUIView(_ uiView: PlayerView, context: Context) {
+        if uiView.playerLayer.player !== player {
+            uiView.playerLayer.player = player
+        }
+    }
+
+    final class PlayerView: UIView {
+        override static var layerClass: AnyClass { AVPlayerLayer.self }
+
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            backgroundColor = .clear
+            isUserInteractionEnabled = false
+            playerLayer.videoGravity = .resizeAspectFill
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    }
+}
+#elseif os(macOS)
+private struct VideoPlayerLayerView: NSViewRepresentable {
+    let player: AVPlayer
+
+    func makeNSView(context: Context) -> PlayerView {
+        let view = PlayerView()
+        view.playerLayer.player = player
+        return view
+    }
+
+    func updateNSView(_ nsView: PlayerView, context: Context) {
+        if nsView.playerLayer.player !== player {
+            nsView.playerLayer.player = player
+        }
+    }
+
+    final class PlayerView: NSView {
+        private let _playerLayer = AVPlayerLayer()
+
+        var playerLayer: AVPlayerLayer { _playerLayer }
+
+        override init(frame frameRect: NSRect) {
+            super.init(frame: frameRect)
+            wantsLayer = true
+            _playerLayer.videoGravity = .resizeAspectFill
+            _playerLayer.backgroundColor = NSColor.clear.cgColor
+            layer = _playerLayer
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    }
+}
+#endif
 
 private struct LeafBackground: View {
-    /// iOS 用 background，macOS 用 background-mac；Assets 里没有则回退到浅绿渐变，不崩。
+    /// Assets 里没有 background.mp4 时回退到静图 background / background-mac，再回退到浅绿渐变，不崩。
     private static let imageName: String = {
         #if os(macOS)
         return "background-mac"
@@ -153,7 +243,13 @@ private struct LeafBackground: View {
             let w = proxy.size.width
             let h = proxy.size.height
             ZStack {
-                if Self.hasBackgroundImage {
+                if let player = BackgroundVideoPlayer.shared?.player {
+                    VideoPlayerLayerView(player: player)
+                        .frame(width: w, height: h)
+                        .clipped()
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                } else if Self.hasBackgroundImage {
                     Image(Self.imageName)
                         .resizable()
                         .scaledToFill()
@@ -177,6 +273,10 @@ private struct LeafBackground: View {
             .clipped()
         }
         .ignoresSafeArea()
+        .onAppear {
+            // 从后台返回等场景下确保继续播放；已播放时调用无副作用。
+            BackgroundVideoPlayer.shared?.player.play()
+        }
     }
 }
 
