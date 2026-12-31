@@ -127,12 +127,22 @@ private extension View {
 // MARK: - 森林背景（静止背景图，固定铺满）
 
 private struct LeafBackground: View {
-    /// Assets 里有名为 background 的图就用图，没有则回退到浅绿渐变，不崩。
+    /// iOS 用 background，macOS 用 background-mac；Assets 里没有则回退到浅绿渐变，不崩。
+    private static let imageName: String = {
+        #if os(macOS)
+        return "background-mac"
+        #elseif os(iOS)
+        return "background"
+        #else
+        return ""
+        #endif
+    }()
+
     private static let hasBackgroundImage: Bool = {
         #if os(macOS)
-        return NSImage(named: "background") != nil
+        return NSImage(named: imageName) != nil
         #elseif os(iOS)
-        return UIImage(named: "background") != nil
+        return UIImage(named: imageName) != nil
         #else
         return false
         #endif
@@ -144,7 +154,7 @@ private struct LeafBackground: View {
             let h = proxy.size.height
             ZStack {
                 if Self.hasBackgroundImage {
-                    Image("background")
+                    Image(Self.imageName)
                         .resizable()
                         .scaledToFill()
                         .frame(width: w, height: h)
