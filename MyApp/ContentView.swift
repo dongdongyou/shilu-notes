@@ -21,15 +21,15 @@ private extension Color {
         )
     }
 
-    static let canvas = Color(hex: 0xEEF8E2)   // 背景最浅处
+    static let canvas = Color(hex: 0x0E2A1E)   // 背景最深处
     static let deep = Color(hex: 0x1C4837)     // 深绿
-    static let brand = Color(hex: 0x2D6B50)    // 主绿
+    static let brand = Color(hex: 0x9FD9B4)    // 浅绿高亮
     static let sage = Color(hex: 0x8FBE9F)     // 浅绿点缀
     static let lime = Color(hex: 0xDDF3AF)     // 浅绿点缀
     static let mint = Color(hex: 0xA8E6CF)     // 薄荷
-    static let ink = Color(hex: 0x1C4837)
-    static let inkSoft = Color(hex: 0x3A5647)
-    static let muted = Color(hex: 0x46604F)
+    static let ink = Color(hex: 0xF3FAEF)      // 主文字：浅绿白
+    static let inkSoft = Color(hex: 0xD8EBD9)  // 正文：浅绿白
+    static let muted = Color.white.opacity(0.68) // 次要文字：浅色半透明
 }
 
 // MARK: - 毛玻璃参数
@@ -270,9 +270,9 @@ private struct LeafBackground: View {
                     LinearGradient(
                         colors: [
                             Color.canvas,
-                            Color(hex: 0xC9E8C8),
-                            Color.mint,
-                            Color.sage
+                            Color(hex: 0x143526),
+                            Color(hex: 0x1B4634),
+                            Color(hex: 0x275B45)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
@@ -481,11 +481,15 @@ struct ContentView: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Color.muted)
 
-            TextField("搜索笔记、灵感或清单", text: $searchText)
+            TextField(
+                "",
+                text: $searchText,
+                prompt: Text("搜索笔记、灵感或清单").foregroundStyle(Color.white.opacity(0.55))
+            )
                 .textFieldStyle(.plain)
                 .font(.system(size: 15.5, weight: .medium))
                 .foregroundStyle(Color.ink)
-                .tint(Color.brand)
+                .tint(Color.lime)
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -542,7 +546,7 @@ struct ContentView: View {
                         .foregroundStyle(Color.brand)
                         .padding(.horizontal, 10)
                         .frame(height: 24)
-                        .background(Color.white.opacity(0.35), in: Capsule())
+                        .background(Color.white.opacity(0.16), in: Capsule())
                 }
                 .buttonStyle(.plain)
                 Spacer()
@@ -566,15 +570,15 @@ struct ContentView: View {
         VStack(spacing: 0) {
             ZStack {
                 Circle()
-                    .fill(Color.lime.opacity(0.55))
+                    .fill(Color.brand.opacity(0.18))
                     .frame(width: 108, height: 108)
                 Circle()
-                    .fill(Color.sage.opacity(0.25))
+                    .fill(Color.sage.opacity(0.16))
                     .frame(width: 66, height: 66)
                     .offset(x: 34, y: -30)
                 Image(systemName: isSearching ? "magnifyingglass" : "leaf.fill")
                     .font(.system(size: 40, weight: .medium))
-                    .foregroundStyle(Color.brand)
+                    .foregroundStyle(Color.lime)
                     .rotationEffect(.degrees(isSearching ? 0 : -14))
             }
             .padding(.bottom, 20)
@@ -610,10 +614,10 @@ struct ContentView: View {
                 .padding(.horizontal, 22)
                 .frame(height: 46)
                 .glassCapsule(
-                    tint: Color.lime,
+                    tint: Color.brand,
                     shadowOpacity: 0.14,
                     shadowY: 7,
-                    strokeAccent: Color.sage
+                    strokeAccent: Color.lime
                 )
             }
             .buttonStyle(.plain)
@@ -754,16 +758,10 @@ private struct SwipeGlassButton: View {
     let isDeepTint: Bool
     let action: () -> Void
 
-    @AppStorage(GlassStyle.storageKey) private var glassOpacity: Double = GlassStyle.defaultOpacity
-
-    private var level: Double {
-        min(max(glassOpacity, GlassStyle.range.lowerBound), GlassStyle.range.upperBound)
-    }
-
-    /// 深绿底在低透明度时偏浅，用深色字保证对比；调厚后切白字。
+    /// 滑动按钮底色为浅绿/深绿玻璃，统一用浅色字保证在深色背景上的对比。
     private var foreground: Color {
-        guard isDeepTint else { return Color.deep }
-        return level > 0.32 ? Color.white : Color.deep
+        guard isDeepTint else { return Color.ink }
+        return Color.white
     }
 
     var body: some View {
@@ -1236,16 +1234,21 @@ private struct NoteEditorView: View {
                 .foregroundStyle(Color.muted)
                 .padding(.bottom, 18)
 
-                TextField("无标题笔记", text: $note.title, axis: .vertical)
+                TextField(
+                    "",
+                    text: $note.title,
+                    prompt: Text("无标题笔记").foregroundStyle(Color.white.opacity(0.5)),
+                    axis: .vertical
+                )
                     .textFieldStyle(.plain)
                     .font(.system(size: 30, weight: .bold, design: .serif))
                     .foregroundStyle(Color.ink)
-                    .tint(Color.brand)
+                    .tint(Color.lime)
                     .lineLimit(1...3)
 
                 HStack(spacing: 10) {
                     Rectangle()
-                        .fill(Color.ink.opacity(0.08))
+                        .fill(Color.white.opacity(0.18))
                         .frame(height: 1)
                     Image(systemName: "leaf.fill")
                         .font(.system(size: 12))
@@ -1253,12 +1256,17 @@ private struct NoteEditorView: View {
                 }
                 .padding(.vertical, 16)
 
-                TextField("从一个念头开始…", text: $note.content, axis: .vertical)
+                TextField(
+                    "",
+                    text: $note.content,
+                    prompt: Text("从一个念头开始…").foregroundStyle(Color.white.opacity(0.5)),
+                    axis: .vertical
+                )
                     .textFieldStyle(.plain)
                     .font(.system(size: 16))
                     .lineSpacing(7)
                     .foregroundStyle(Color.inkSoft)
-                    .tint(Color.brand)
+                    .tint(Color.lime)
                     .lineLimit(10...60)
             }
             .padding(.horizontal, 20)
@@ -1291,6 +1299,7 @@ private struct NoteEditorView: View {
         .toolbar(.visible, for: .navigationBar)
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
         #endif
         .toolbar {
             ToolbarItemGroup(placement: .confirmationAction) {
