@@ -124,14 +124,9 @@ private extension View {
     }
 }
 
-// MARK: - 森林背景（静止背景图 + 呼吸缩放 + 极慢漂移 + 柔光）
+// MARK: - 森林背景（静止背景图，固定铺满）
 
 private struct LeafBackground: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var breathe = false
-    @State private var drift = false
-    @State private var glowShift = false
-
     /// Assets 里有名为 background 的图就用图，没有则回退到浅绿渐变，不崩。
     private static let hasBackgroundImage: Bool = {
         #if os(macOS)
@@ -148,77 +143,30 @@ private struct LeafBackground: View {
             let w = proxy.size.width
             let h = proxy.size.height
             ZStack {
-                // 背景图 / 回退渐变：20 秒往返呼吸缩放（1.0 → 1.05）
-                backdrop(w: w, h: h)
-                    .scaleEffect(reduceMotion ? 1 : (breathe ? 1.05 : 1.0))
-                    .animation(
-                        reduceMotion ? nil : .easeInOut(duration: 20).repeatForever(autoreverses: true),
-                        value: breathe
+                if Self.hasBackgroundImage {
+                    Image("background")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: w, height: h)
+                        .clipped()
+                } else {
+                    LinearGradient(
+                        colors: [
+                            Color.canvas,
+                            Color(hex: 0xC9E8C8),
+                            Color.mint,
+                            Color.sage
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
                     )
-                    // 极慢横向漂移：单程约 34 秒，只在中心两侧小幅移动
-                    .offset(x: reduceMotion ? 0 : (drift ? w * 0.014 : -w * 0.014))
-                    .animation(
-                        reduceMotion ? nil : .easeInOut(duration: 34).repeatForever(autoreverses: true),
-                        value: drift
-                    )
-
-                // 柔光：缓慢移动的低透明度径向光斑
-                RadialGradient(
-                    colors: [
-                        Color.white.opacity(0.26),
-                        Color.lime.opacity(0.10),
-                        Color.clear
-                    ],
-                    center: .center,
-                    startRadius: 0,
-                    endRadius: max(w, h) * 0.55
-                )
-                .frame(width: w * 1.1, height: h * 1.1)
-                .blur(radius: 50)
-                .blendMode(.screen)
-                .offset(
-                    x: reduceMotion ? 0 : (glowShift ? w * 0.16 : -w * 0.16),
-                    y: reduceMotion ? 0 : (glowShift ? -h * 0.08 : h * 0.08)
-                )
-                .animation(
-                    reduceMotion ? nil : .easeInOut(duration: 28).repeatForever(autoreverses: true),
-                    value: glowShift
-                )
-                .allowsHitTesting(false)
+                    .frame(width: w, height: h)
+                }
             }
             .frame(width: w, height: h)
             .clipped()
         }
         .ignoresSafeArea()
-        .onAppear {
-            guard !reduceMotion else { return }
-            breathe = true
-            drift = true
-            glowShift = true
-        }
-    }
-
-    @ViewBuilder
-    private func backdrop(w: CGFloat, h: CGFloat) -> some View {
-        if Self.hasBackgroundImage {
-            Image("background")
-                .resizable()
-                .scaledToFill()
-                .frame(width: w * 1.10, height: h * 1.10)
-                .clipped()
-        } else {
-            LinearGradient(
-                colors: [
-                    Color.canvas,
-                    Color(hex: 0xC9E8C8),
-                    Color.mint,
-                    Color.sage
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .frame(width: w * 1.10, height: h * 1.10)
-        }
     }
 }
 
