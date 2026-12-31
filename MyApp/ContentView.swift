@@ -687,15 +687,16 @@ private struct SwipeGlassButton: View {
     }
 }
 
-/// 自定义滑动行：卡片左右偏移，底层露出毛玻璃按钮。
-/// iOS 用 DragGesture；macOS 额外用 TrackpadSwipeCatcher 接管触控板水平双指滑动。
+/// 自定义滑动行：只支持左滑，卡片左移，右侧露出置顶与删除两个毛玻璃按钮。
+/// 右滑不移动（已滑开时右滑收回）；iOS 用 DragGesture；macOS 额外用 TrackpadSwipeCatcher 接管触控板水平双指滑动。
 private struct SwipeableNoteRow: View {
     private enum DragAxis { case horizontal, vertical }
-    private enum OpenEdge { case leading, trailing }
 
-    private let actionWidth: CGFloat = 84
-    private let actionGap: CGFloat = 12
-    private var reveal: CGFloat { actionWidth + actionGap }
+    private let actionWidth: CGFloat = 80
+    private let buttonGap: CGFloat = 10
+    private let cardGap: CGFloat = 12
+    /// 两张按钮 + 按钮间距 + 卡片与按钮间距
+    private var reveal: CGFloat { actionWidth * 2 + buttonGap + cardGap }
 
     let note: Note
     @Binding var openRow: PersistentIdentifier?
@@ -704,13 +705,17 @@ private struct SwipeableNoteRow: View {
     let onDelete: () -> Void
 
     @State private var offset: CGFloat = 0
-    @State private var openEdge: OpenEdge?
+    @State private var isOpen = false
     @State private var dragAxis: DragAxis?
     @State private var dragStartOffset: CGFloat = 0
     @State private var isDeleting = false
 
     private var rowID: PersistentIdentifier { note.persistentModelID }
-    private var isOpen: Bool { openEdge != nil }
+
+    /// 按钮随卡片左移逐步显现。
+    private var revealProgress: CGFloat {
+        min(max(-offset / reveal, 0), 1)
+    }
 
     var body: some View {
         NoteCard(note: note)
@@ -738,10 +743,14 @@ private struct SwipeableNoteRow: View {
                     },
                     onChanged: { delta in
                         guard dragAxis == .horizontal, !isDeleting else { return }
-                        offset = rubberBand(dragStartOffset + delta)
+                        offset = draggedOffset(start: dragStartOffset, translation: delta)
                     },
                     onEnded: { predictedDelta in
-                        guard dragAxis == .horizontal, !isDeleting else { return }
+                        guard dragAxis == .horizontal, !isDeleting else {
+                            dragAxis = nil
+                            dragStartOffset = 0
+                            return
+                        }
                         let start = dragStartOffset
                         dragAxis = nil
                         dragStartOffset = 0
@@ -754,10 +763,10 @@ private struct SwipeableNoteRow: View {
                 #endif
             }
             .onChange(of: openRow) { _, newValue in
-                if newValue != rowID, openEdge != nil, dragAxis == nil, !isDeleting {
+                if newValue != rowID, isOpen, dragAxis == nil, !isDeleting {
                     withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
                         offset = 0
-                        openEdge = nil
+                        isOpen = false
                     }
                 }
             }
@@ -768,10 +777,12 @@ private struct SwipeableNoteRow: View {
             }
     }
 
-    /// 按钮层固定在行内，卡片偏移后露出两端按钮；间距由 reveal - actionWidth 留出。
+    /// 按钮层固定在行内右侧，卡片左移后露出：置顶在左、删除在右。
     private var buttonsLayer: some View {
         GeometryReader { geo in
             HStack(spacing: 0) {
+                Spacer(minLength: 0)
+
                 SwipeGlassButton(
                     title: note.isPinned ? "取消置顶" : "置顶",
                     systemImage: note.isPinned ? "pin.slash" : "pin",
@@ -780,10 +791,11 @@ private struct SwipeableNoteRow: View {
                     action: handlePin
                 )
                 .frame(width: actionWidth, height: geo.size.height)
-                .opacity(min(max(offset / reveal, 0), 1))
-                .allowsHitTesting(offset > 1 && !isDeleting)
+                .opacity(revealProgress)
+                .allowsHitTesting(offset < -1 && !isDeleting)
 
-                Spacer(minLength: 0)
+                Spacer()
+                    .frame(width: buttonGap)
 
                 SwipeGlassButton(
                     title: "删除",
@@ -793,7 +805,7 @@ private struct SwipeableNoteRow: View {
                     action: handleDelete
                 )
                 .frame(width: actionWidth, height: geo.size.height)
-                .opacity(min(max(-offset / reveal, 0), 1))
+                .opacity(revealProgress)
                 .allowsHitTesting(offset < -1 && !isDeleting)
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -818,7 +830,7 @@ private struct SwipeableNoteRow: View {
                     }
                 }
                 guard dragAxis == .horizontal else { return }
-                offset = rubberBand(dragStartOffset + value.translation.width)
+                offset = draggedOffset(start: dragStartOffset, translation: value.translation.width)
             }
             .onEnded { value in
                 guard dragAxis == .horizontal else {
@@ -833,8 +845,8 @@ private struct SwipeableNoteRow: View {
                 dragStartOffset = 0
                 guard !isDeleting else { return }
 
-                // 保留左滑到底直接删除（对应原先 allowsFullSwipe）。
-                if openEdge != .leading, rawFinal < -reveal * 1.75 {
+                // 保留左滑到底直接删除（原 allowsFullSwipe）。
+                if rawFinal < -reveal * 1.75 {
                     triggerFullDelete()
                     return
                 }
@@ -842,11 +854,10 @@ private struct SwipeableNoteRow: View {
             }
     }
 
-    /// 超出露出宽度后加阻尼，避免拖出过远。
-    private func rubberBand(_ raw: CGFloat) -> CGFloat {
-        if raw > reveal {
-            return reveal + (raw - reveal) * 0.18
-        }
+    /// 只允许向左拖动：右滑不产生位移；超过露出宽度后加阻尼。
+    private func draggedOffset(start: CGFloat, translation: CGFloat) -> CGFloat {
+        let raw = start + translation
+        if raw > 0 { return 0 }
         if raw < -reveal {
             return -reveal + (raw + reveal) * 0.18
         }
@@ -854,14 +865,8 @@ private struct SwipeableNoteRow: View {
     }
 
     private func settle(predicted: CGFloat) {
-        if predicted > reveal * 0.5 {
-            openEdge = .leading
-            openRow = rowID
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
-                offset = reveal
-            }
-        } else if predicted < -reveal * 0.5 {
-            openEdge = .trailing
+        if predicted < -reveal * 0.5 {
+            isOpen = true
             openRow = rowID
             withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
                 offset = -reveal
@@ -874,7 +879,7 @@ private struct SwipeableNoteRow: View {
     private func closeRow() {
         withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
             offset = 0
-            openEdge = nil
+            isOpen = false
         }
         if openRow == rowID {
             openRow = nil
@@ -893,7 +898,7 @@ private struct SwipeableNoteRow: View {
 
     private func triggerFullDelete() {
         isDeleting = true
-        openEdge = nil
+        isOpen = false
         if openRow == rowID { openRow = nil }
         withAnimation(.easeIn(duration: 0.16)) {
             offset = -520
@@ -956,7 +961,7 @@ private struct TrackpadSwipeCatcher: NSViewRepresentable {
             }
 
             let scale: CGFloat = event.hasPreciseScrollingDeltas ? 1 : 8
-            // 还原成手指物理方向：手指向右 -> 正，卡片右移露出置顶。
+            // 还原成手指物理方向：手指向左 -> 负，卡片左移露出右侧按钮。
             let physicalSign: CGFloat = event.isDirectionInvertedFromDevice ? -1 : 1
             let dx = event.scrollingDeltaX * scale * physicalSign
             let dy = event.scrollingDeltaY * scale * physicalSign
