@@ -961,9 +961,13 @@ private struct TrackpadSwipeCatcher: NSViewRepresentable {
             }
 
             let scale: CGFloat = event.hasPreciseScrollingDeltas ? 1 : 8
-            // 还原成手指物理方向：手指向左 -> 负，卡片左移露出右侧按钮。
+            // macOS 的 scrollingDeltaX 符号与 SwiftUI DragGesture 相反：
+            // 自然滚动开关只改变 isDirectionInvertedFromDevice，先用 physicalSign 抵消它，
+            // 得到与系统设置无关的原始物理方向，再取反统一成 SwiftUI 的位移方向：
+            // 双指向左滑 -> dx 为负 -> 卡片左移露出右侧按钮（与 iOS 左滑一致）；
+            // 双指向右滑 -> dx 为正 -> 卡片收回。iOS 的 DragGesture 不受此影响。
             let physicalSign: CGFloat = event.isDirectionInvertedFromDevice ? -1 : 1
-            let dx = event.scrollingDeltaX * scale * physicalSign
+            let dx = -event.scrollingDeltaX * scale * physicalSign
             let dy = event.scrollingDeltaY * scale * physicalSign
 
             if axis == nil {
