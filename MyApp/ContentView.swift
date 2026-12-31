@@ -130,7 +130,12 @@ private extension View {
 /// 全局唯一的循环播放器：所有背景视图共用同一个 AVQueuePlayer，避免重复创建解码资源。
 private final class BackgroundVideoPlayer {
     static let shared: BackgroundVideoPlayer? = {
-        guard let url = Bundle.main.url(forResource: "background", withExtension: "mp4") else {
+        #if os(macOS)
+        let videoName = "background-mac"
+        #else
+        let videoName = "background"
+        #endif
+        guard let url = Bundle.main.url(forResource: videoName, withExtension: "mp4") else {
             return nil
         }
         return BackgroundVideoPlayer(url: url)
