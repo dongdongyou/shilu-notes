@@ -43,7 +43,8 @@ private enum GlassStyle {
 
 // MARK: - 毛玻璃材质
 
-/// 半透明毛玻璃面板：ultraThinMaterial 模糊 + 15%-30% 级半透明着色 + 白色细描边 + 柔和阴影。
+/// 玻璃面板：iOS 26 / macOS 26+ 优先使用系统 Liquid Glass 的 `.glassEffect()`，
+/// 低版本回退到 ultraThinMaterial 毛玻璃（模糊 + 半透明着色 + 细描边 + 柔和阴影）。
 /// 透明度由 @AppStorage 驱动，头部滑杆可实时调节所有面板。
 private struct GlassPanel<S: InsettableShape>: ViewModifier {
     @AppStorage(GlassStyle.storageKey) private var glassOpacity: Double = GlassStyle.defaultOpacity
@@ -65,15 +66,26 @@ private struct GlassPanel<S: InsettableShape>: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content
-            .background {
-                shape
-                    .fill(.ultraThinMaterial)
-                    .opacity(materialOpacity)
-                    .overlay(shape.fill(tint.opacity(level)))
-                    .overlay(shape.strokeBorder(strokeGradient, lineWidth: 1))
-                    .shadow(color: Color.deep.opacity(shadowOpacity), radius: shadowRadius, x: 0, y: shadowY)
-            }
+        if #available(iOS 26.0, macOS 26.0, *) {
+            content
+                .glassEffect(.regular.tint(tint.opacity(level)), in: shape)
+                .overlay {
+                    shape
+                        .strokeBorder(strokeGradient, lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
+                .shadow(color: Color.deep.opacity(shadowOpacity), radius: shadowRadius, x: 0, y: shadowY)
+        } else {
+            content
+                .background {
+                    shape
+                        .fill(.ultraThinMaterial)
+                        .opacity(materialOpacity)
+                        .overlay(shape.fill(tint.opacity(level)))
+                        .overlay(shape.strokeBorder(strokeGradient, lineWidth: 1))
+                        .shadow(color: Color.deep.opacity(shadowOpacity), radius: shadowRadius, x: 0, y: shadowY)
+                }
+        }
     }
 
     private var strokeGradient: LinearGradient {
